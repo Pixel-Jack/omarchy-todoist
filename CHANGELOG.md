@@ -2,6 +2,13 @@
 
 All notable user-facing changes to this plugin. Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Changed
+
+- The **Today** tab is gone. Custom views come first, then **Inbox** and **All**; the panel opens on the default view from Settings, or on the first custom view. **Settings → Bar Count → Today** still counts today's and overdue tasks.
+- Quick-add no longer appends `today` to a task typed without a date, so it is created without a due date.
+
 ## v1.16 — Rotating status phrases are now optional
 
 ### Added

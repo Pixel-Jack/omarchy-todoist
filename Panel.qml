@@ -27,15 +27,15 @@ Panel {
   readonly property string settingsPath: stateDir + "/settings.json"
 
   property string apiToken: ""
-  // Named Todoist filters shown as extra tabs next to Today/Inbox/All —
+  // Named Todoist filters shown as tabs before Inbox/All —
   // [{ name: "Arch", filter: "#Arch" }, ...]. Managed from Settings →
   // Custom Views.
   property var customViews: []
-  // Which view (one of "today"/"inbox"/"all", or a customViews name)
+  // Which view (a customViews name, "inbox" or "all")
   // quickView resets to whenever settings are (re)loaded, i.e. on every
   // shell restart — not persisted itself, so switching tabs during a
   // running session never changes it.
-  property string defaultView: "today"
+  property string defaultView: "inbox"
   property bool showTaskMeta: true
   property bool showHeaderQuips: true
   property var projectsById: ({})
@@ -49,8 +49,8 @@ Panel {
     }
     return m
   }
-  // "today" | "inbox" | "all" | the name of a customViews entry.
-  property string quickView: "today"
+  // The name of a customViews entry, "inbox" or "all".
+  property string quickView: "inbox"
   property bool settingsLoaded: false
   property bool settingsView: true
   // Gives keyboard nav a sensible starting point regardless of how Settings
@@ -156,7 +156,6 @@ Panel {
 
   readonly property string quickViewLabel: root.quickView === "inbox" ? "INBOX"
     : root.quickView === "all" ? "ALL TASKS"
-    : root.quickView === "today" ? "TODAY & OVERDUE"
     : root.quickView.toUpperCase()
 
   // Short form for the header stats grid, where a narrow fixed column
@@ -164,38 +163,18 @@ Panel {
   // than the section-header use of quickViewLabel above.
   readonly property string quickViewShortLabel: root.quickView === "inbox" ? "INBOX"
     : root.quickView === "all" ? "ALL"
-    : root.quickView === "today" ? "TODAY"
     : root.quickView.toUpperCase()
 
   readonly property string emptyStateMessage: root.quickView === "inbox" ? "Inbox is empty."
     : root.quickView === "all" ? "No tasks yet."
-    : root.quickView === "today" ? "Nothing due. You're clear."
     : "No tasks match this view."
 
-  // ---- Overdue count. Computed across whatever's currently loaded in
-  //      root.tasks regardless of view, so the header stats grid's OVERDUE
-  //      cell means "overdue among what you're looking at" on every tab —
-  //      not just Today. The OVERDUE/TODAY row-anchored section split below
-  //      is still Today-only (taskSectionTitle gates that separately);
-  //      root.tasks is already sorted by due date ascending (Model
-  //      .sortedTasks), so every overdue task (due date < today) sorts
-  //      before every task actually due today — the two groups are already
-  //      contiguous there, no re-sort needed, just a row-anchored header
-  //      wherever the group changes. Same "header attached to the first row
-  //      of its group" pattern the built-in bluetooth panel uses for its
-  //      Paired/Available sections.
+  // ---- Overdue count across whatever's loaded in root.tasks, for the
+  //      header stats grid's OVERDUE cell.
   readonly property int overdueCount: {
     var n = 0
     for (var i = 0; i < root.tasks.length; i++) if (Model.taskIsOverdue(root.tasks[i])) n++
     return n
-  }
-  readonly property int todayDueCount: root.quickView === "today" ? (root.tasks.length - root.overdueCount) : 0
-
-  function taskSectionTitle(index) {
-    if (root.quickView !== "today" || index < 0 || index >= root.tasks.length) return ""
-    var isOverdue = Model.taskIsOverdue(root.tasks[index])
-    if (index > 0 && Model.taskIsOverdue(root.tasks[index - 1]) === isOverdue) return ""
-    return isOverdue ? ("OVERDUE · " + root.overdueCount) : ("TODAY · " + root.todayDueCount)
   }
 
   // Stats grid shows whenever there's a token, we're not mid-settings, and
@@ -278,9 +257,8 @@ Panel {
           && Model.safeTrim(v.name) !== "" && Model.safeTrim(v.filter) !== ""
       })
     }
-    var validDefaultViews = ["today", "inbox", "all"].concat(root.customViews.map(function(v) { return v.name }))
-    root.defaultView = typeof parsed.defaultView === "string" && validDefaultViews.indexOf(parsed.defaultView) !== -1
-      ? parsed.defaultView : "today"
+    root.defaultView = typeof parsed.defaultView === "string" && root.quickViewOrder.indexOf(parsed.defaultView) !== -1
+      ? parsed.defaultView : root.fallbackView()
     // Always starts on the configured default on a fresh load (shell
     // restart) rather than resuming whatever tab was last open — switching
     // tabs during a running session intentionally never changes this.
@@ -335,7 +313,7 @@ Panel {
   }
 
   // ---- Custom views (Settings → Custom Views). Named filters shown as
-  //      extra tabs alongside Today/Inbox/All.
+  //      tabs before Inbox/All.
   function addCustomView(name, filterText) {
     var trimmedName = Model.safeTrim(name)
     var trimmedFilter = Model.safeTrim(filterText)
@@ -357,8 +335,8 @@ Panel {
 
   function removeCustomView(name) {
     root.customViews = root.customViews.filter(function(v) { return v.name !== name })
-    if (root.quickView === name) { root.quickView = "today"; root.refresh() }
-    if (root.defaultView === name) root.defaultView = "today"
+    if (root.defaultView === name) root.defaultView = root.fallbackView()
+    if (root.quickView === name) { root.quickView = root.defaultView; root.refresh() }
     persistSettings()
   }
 
@@ -471,7 +449,7 @@ Panel {
     }
   }
 
-  // ---- Quick views. "today"/"inbox" hit /tasks/filter with a canned query;
+  // ---- Quick views. "inbox" hits /tasks/filter with a canned query;
   //      "all" hits plain /tasks (no filter = every active task); anything
   //      else is a customViews name, using that entry's own filter.
   function selectQuickView(view) {
@@ -483,7 +461,12 @@ Panel {
     refresh()
   }
 
-  readonly property var quickViewOrder: ["today", "inbox", "all"].concat(root.customViews.map(function(v) { return v.name }))
+  readonly property var quickViewOrder: root.customViews.map(function(v) { return v.name }).concat(["inbox", "all"])
+
+  // First custom view, or Inbox when there are none.
+  function fallbackView() {
+    return root.customViews.length > 0 ? root.customViews[0].name : "inbox"
+  }
 
   function cycleQuickView(direction) {
     var idx = root.quickViewOrder.indexOf(root.quickView)
@@ -625,6 +608,7 @@ Panel {
   function urlForView(view) {
     if (view === "all") return root.apiBase + "/tasks"
     if (view === "inbox") return root.apiBase + "/tasks/filter?query=" + encodeURIComponent("#Inbox") + "&lang=en"
+    // "today" only backs the bar's Today count; it is not a panel tab.
     if (view === "today") return root.apiBase + "/tasks/filter?query=" + encodeURIComponent("today | overdue") + "&lang=en"
     // Anything else is a customViews name — falls back to Today/overdue if
     // the view was deleted out from under a still-selected tab.
@@ -687,11 +671,11 @@ Panel {
 
   // ---- Quick add. Uses Todoist's own Quick Add parser (/tasks/quick) so
   //      "p1"/"p2"/"p3"/"p4", "#Project", "@label", and natural-language
-  //      due dates work exactly like typing into Todoist itself. A bare
-  //      task with no date hint gets " today" appended so it defaults to
-  //      due today instead of no due date. Any "@word" first sends for the
-  //      label list (fresh each time, so a just-created label is found) and
-  //      is matched to a label here — see Model.resolveQuickAddLabels.
+  //      due dates work exactly like typing into Todoist itself. A task
+  //      typed without a date is created with no due date. Any "@word"
+  //      first sends for the label list (fresh each time, so a just-created
+  //      label is found) and is matched to a label here — see
+  //      Model.resolveQuickAddLabels.
   function submitQuickAdd() {
     var content = Model.safeTrim(root.quickAddText)
     if (content === "" || root.quickAddSubmitting || root.apiToken === "") return
@@ -707,11 +691,10 @@ Panel {
 
   function sendQuickAdd(content, labelNames) {
     var resolved = Model.resolveQuickAddLabels(content, labelNames)
-    var text = Model.quickAddHasDueHint(resolved.text) ? resolved.text : (resolved.text + " today")
     createProc.pendingLabels = resolved.labels
     runAuthedCurl(createProc, ["curl", "-fsS", "--max-time", "10", "-K", "-", "-X", "POST",
       "-H", "Content-Type: application/json",
-      "-d", JSON.stringify({ text: text }),
+      "-d", JSON.stringify({ text: resolved.text }),
       root.apiBase + "/tasks/quick"])
   }
 
@@ -1463,7 +1446,6 @@ Panel {
         }
         if (t === "q" || t === "Q") { quickAddField.forceActiveFocus(); return }
         if (t === "e" || t === "E") { root.startEditSelectedTask(); return }
-        if (t === "t" || t === "T") { root.selectQuickView("today"); return }
         if (t === "i" || t === "I") { root.selectQuickView("inbox"); return }
         if (t === "a" || t === "A") root.selectQuickView("all")
       }
@@ -1701,7 +1683,7 @@ Panel {
 
             Text {
               width: parent.width
-              text: "Named Todoist filters (e.g. \"#Arch\", \"#Work & !subtask\") shown as extra tabs next to Today/Inbox/All. Tap one below to remove it."
+              text: "Named Todoist filters (e.g. \"#Arch\", \"#Work & !subtask\") shown as tabs before Inbox/All. Tap one below to remove it."
               wrapMode: Text.WordWrap
               color: Qt.darker(root.contentForeground, 1.3)
               font.family: root.contentFontFamily
@@ -1800,7 +1782,7 @@ Panel {
                 NavButton {
                   required property string modelData
                   width: parent.width
-                  text: modelData === "today" ? "Today" : modelData === "inbox" ? "Inbox" : modelData === "all" ? "All" : modelData
+                  text: modelData === "inbox" ? "Inbox" : modelData === "all" ? "All" : modelData
                   selected: root.defaultView === modelData
                   onClicked: root.setDefaultView(modelData)
                 }
@@ -2238,7 +2220,7 @@ Panel {
               foreground: root.contentForeground
               fontFamily: root.contentFontFamily
               options: root.quickViewOrder.map(function(v) {
-                return { value: v, label: v === "today" ? "Today" : v === "inbox" ? "Inbox" : v === "all" ? "All" : v }
+                return { value: v, label: v === "inbox" ? "Inbox" : v === "all" ? "All" : v }
               })
               value: root.quickView
               onChanged: function(v) { root.selectQuickView(v) }
@@ -2249,9 +2231,7 @@ Panel {
             }
 
             PanelSectionHeader {
-              // The Today view splits into its own OVERDUE/TODAY row-anchored
-              // headers below instead of one generic label up here.
-              visible: root.apiToken !== "" && root.quickView !== "today"
+              visible: root.apiToken !== ""
               height: visible ? implicitHeight : 0
               text: root.quickViewLabel
               foreground: root.contentForeground
@@ -2275,7 +2255,6 @@ Panel {
                 id: delegateItem
                 required property var modelData
                 required property int index
-                readonly property string sectionTitle: root.taskSectionTitle(index)
                 width: taskListView.width
                 height: delegateColumn.implicitHeight
 
@@ -2283,20 +2262,6 @@ Panel {
                   id: delegateColumn
                   width: parent.width
                   spacing: Style.spacing.sm
-
-                  PanelSeparator {
-                    visible: delegateItem.index > 0 && delegateItem.sectionTitle !== ""
-                    height: visible ? implicitHeight : 0
-                    foreground: root.contentForeground
-                  }
-
-                  PanelSectionHeader {
-                    visible: delegateItem.sectionTitle !== ""
-                    height: visible ? implicitHeight : 0
-                    text: delegateItem.sectionTitle
-                    foreground: root.contentForeground
-                    fontFamily: root.contentFontFamily
-                  }
 
                   TaskRow {
                     id: delegateRow
@@ -2440,7 +2405,7 @@ Panel {
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.bodySmall
                     text: "Tab / Shift+Tab — cycle through the view tabs\n"
-                      + "t / i / a — jump to Today / Inbox / All\n"
+                      + "i / a — jump to Inbox / All\n"
                       + "p — toggle Settings\n"
                       + "↑/↓ or k/j — move task selection\n"
                       + "Enter — open task on Todoist\n"

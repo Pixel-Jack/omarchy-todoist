@@ -57,9 +57,8 @@ constraints, and a few things that didn't work the first time.
   turn on **Settings → Bar Count** to show a live Today/Inbox/All count
   right on the icon.
 - Panel lists matching tasks, sorted by due date then priority, color-coded
-  by Todoist priority (**p1 red, p2 yellow, p3 blue, p4 normal**). The Today
-  view splits into **Overdue** and **Today** sections so you can tell at a
-  glance what's actually late.
+  by Todoist priority (**p1 red, p2 yellow, p3 blue, p4 normal**). The
+  header counts how many of the listed tasks are overdue.
 - Each task shows its **#Project** and any **@labels** under the due date
   (toggle off in **Settings → General** if you'd rather keep the list bare).
 - The header's rotating status phrases ("Counting boxes", "Chasing
@@ -69,13 +68,15 @@ constraints, and a few things that didn't work the first time.
   syncs to Todoist in the background).
 - Quick-add box uses Todoist's own Quick Add parser — `p1`–`p4` priority,
   `#Project`, `@label`, and natural-language due dates (`tomorrow at 5pm`,
-  `next Monday`) all work exactly like typing into Todoist itself. A bare
-  task with no date in it (`Buy milk`) defaults to due **today**. Labels
+  `next Monday`) all work exactly like typing into Todoist itself. A task
+  with no date in it (`Buy milk`) is created without a due date. Labels
   match like the app's autocomplete: `@pm` finds a label named `PM 🇿🇦`,
   so labels with spaces or emoji work too.
-- **Today / Inbox / All** quick-view tabs above the list, plus a custom
-  [Todoist filter](https://www.todoist.com/help/articles/introduction-to-filters-V98wIH)
-  field in Settings for anything more specific (defaults to `today | overdue`).
+- Tabs above the list for your **Custom Views** (named
+  [Todoist filters](https://www.todoist.com/help/articles/introduction-to-filters-V98wIH)
+  such as `#Arch & /Todo`, managed in Settings), followed by **Inbox** and
+  **All**. The panel opens on the default view picked in Settings, or on the
+  first custom view when none is picked.
 - Settings view (gear icon) to paste your API token and manage the above.
 - Optional global keyboard shortcut (**Ctrl+Super+Y** by default, or record
   your own) to toggle the panel from anywhere — no mouse required.
@@ -122,7 +123,7 @@ point never shifts as your count changes.
 
 - **Open/close**: click the bar icon, your keyboard shortcut (see below), or
   `omarchy-shell shell toggle io.github.aryan-techie.todoist`.
-- Click **Today**, **Inbox**, or **All** to switch views.
+- Click a tab (a custom view, **Inbox**, or **All**) to switch views.
 - Click a task's circle to mark it complete.
 - Type in the box at the top of the list and press Enter (or click **Add**)
   to create a task — see Quick Add syntax above (`p1`, `#Project`, dates).
@@ -140,8 +141,9 @@ The whole panel is operable without a mouse:
 | Key | Action |
 | --- | --- |
 | `Escape` | Back out of Settings to the task list (works from any Settings field too); press again to close the panel. While the Add-a-task box has focus, just leaves the box instead |
-| `Tab` / `Shift+Tab` | Cycle Today → Inbox → All. Inside Settings, instead walks every control in order — token field, Save/Remove token, filter field + Apply, keybind buttons, and the General/Advanced buttons and steppers — scrolling as needed to keep the focused control in view |
-| `t` / `i` / `a` | Jump straight to the Today, Inbox, or All view. Inside Settings, `t` opens Todoist in the browser instead |
+| `Tab` / `Shift+Tab` | Cycle through the custom views, then Inbox → All. Inside Settings, instead walks every control in order — token field, Save/Remove token, filter field + Apply, keybind buttons, and the General/Advanced buttons and steppers — scrolling as needed to keep the focused control in view |
+| `i` / `a` | Jump straight to the Inbox or All view |
+| `t` | Inside Settings, open Todoist in the browser |
 | `p` | Toggle Settings open/closed |
 | `↑`/`↓` or `k`/`j` | Move the selection up/down the task list |
 | `Enter` | Open the selected task on the Todoist website, then close the panel |
